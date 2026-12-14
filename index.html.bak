@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Sunset Drift Racer</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { overflow: hidden; background: #1a1025; font-family: sans-serif; color: #fff; }
+    #hud { position: fixed; inset: 0; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; padding: 20px; }
+    .row { display: flex; justify-content: space-between; align-items: flex-end; }
+    .top { align-items: flex-start; }
+    .panel { background: rgba(16,12,28,0.7); border: 1px solid rgba(255,170,120,0.3); border-radius: 10px; padding: 10px 14px; }
+    .lbl { font-size: 11px; text-transform: uppercase; color: #ffb88c; }
+    .val { font-size: 22px; font-weight: 800; }
+    .bar-bg { width: 180px; height: 8px; background: rgba(255,255,255,0.15); border-radius: 99px; margin-top: 6px; overflow: hidden; }
+    #boost { height: 100%; width: 0%; background: linear-gradient(90deg, #ff7b54, #ffd166, #4ef2ff); }
+    #badge { font-size: 11px; font-weight: 700; color: #ffd166; opacity: 0; }
+    #badge.on { opacity: 1; }
+  </style>
+  <script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
+</head>
+<body>
+  <div id="hud">
+    <div class="row top">
+      <div class="panel"><div class="lbl">Drift Score</div><div class="val" id="score">0</div><div id="badge">DRIFTING</div></div>
+      <div class="panel"><div class="lbl">Time</div><div class="val" id="time">0.0s</div></div>
+    </div>
+    <div class="row">
+      <div class="panel"><div class="lbl">Speed</div><div class="val"><span id="spd">0</span> KM/H</div><div class="bar-bg"><div id="boost"></div></div></div>
+      <div class="panel" style="font-size:12px">WASD/Arrows: Drive | Space: Drift | R: Reset</div>
+    </div>
+  </div>
+  <script type="module">
+    import * as THREE from 'three';
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(innerWidth, innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x2b193d);
+    scene.fog = new THREE.FogExp2(0x3a1f47, 0.0045);
+
+    const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 800);
+    scene.add(new THREE.HemisphereLight(0xffb38a, 0x2c1b47, 1.1));
+    const sun = new THREE.DirectionalLight(0xff8c5a, 2.0);
+    sun.position.set(90, 55, -80);
+    scene.add(sun);
+
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(1000, 1000),
+      new THREE.MeshStandardMaterial({ color: 0x3b2448, roughness: 0.95 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.1;
+    scene.add(ground);
+
+    const pts = [[0,0,0],[0,0,-75],[45,0,-135],[125,0,-120],[155,0,-45],[105,0,25],[145,0,95],[85,0,145],[5,0,110],[-15,0,50]].map(p => new THREE.Vector3(...p));
+    const curve = new THREE.CatmullRomCurve3(pts, true);
+    const halfW = 9.5, segs = 240, pos = [], idx = [];
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs, p = curve.getPointAt(t), tan = curve.getTangentAt(t).normalize();
+      const right = new THREE.Vector3().crossVectors(tan, new THREE.Vector3(0, 1, 0)).normalize();
+      const l = p.clone().addScaledVector(right, -halfW), r = p.clone().addScaledVector(right, halfW);
+      pos.push(l.x, 0.02, l.z, r.x, 0.02, r.z);
+      if (i < segs) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+    }
+    const roadGeo = new THREE.BufferGeometry();
+    roadGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    roadGeo.setIndex(idx);
+    roadGeo.computeVertexNormals();
+    scene.add(new THREE.Mesh(roadGeo, new THREE.MeshStandardMaterial({ color: 0x23202e, roughness: 0.75 })));
+    const carRoot = new THREE.Group(), bodyGrp = new THREE.Group();
+    carRoot.add(bodyGrp); scene.add(carRoot);
+    const addBox = (w, h, d, col, x, y, z) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: col }));
+      m.position.set(x, y, z); bodyGrp.add(m);
+    };
+    addBox(1.9, 0.55, 4.1, 0xff4d6d, 0, 0.65, 0);
+    addBox(1.55, 0.48, 1.9, 0x181526, 0, 1.12, -0.15);
+    addBox(2.05, 0.1, 0.45, 0xffd166, 0, 1.15, -1.85);
+
+    const flameL = new THREE.Mesh(new THREE.ConeGeometry(0.14, 1.1, 8), new THREE.MeshBasicMaterial({ color: 0x4ef2ff }));
+    flameL.rotation.x = -Math.PI / 2; flameL.position.set(-0.42, 0.52, -2.55);
+    const flameR = flameL.clone(); flameR.position.x = 0.42;
+    bodyGrp.add(flameL, flameR);
+
+    const maxSkids = 350, skidGeo = new THREE.PlaneGeometry(0.34, 0.85); skidGeo.rotateX(-Math.PI / 2);
+    const skidInst = new THREE.InstancedMesh(skidGeo, new THREE.MeshBasicMaterial({ color: 0x0c0912, transparent: true, opacity: 0.55 }), maxSkids);
+    const dummy = new THREE.Object3D(); let skidIdx = 0;
+    for (let i = 0; i < maxSkids; i++) { dummy.position.set(0, -50, 0); dummy.updateMatrix(); skidInst.setMatrixAt(i, dummy.matrix); }
+    scene.add(skidInst);
+
+    const keys = {};
+    addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyR') reset(); });
+    addEventListener('keyup', e => { keys[e.code] = false; });
+
+    const car = { pos: new THREE.Vector3(), vel: new THREE.Vector3(), head: 0, yaw: 0, charge: 0, boost: 0, drift: false, score: 0, time: 0 };
+    function reset() {
+      const p = curve.getPointAt(0.01), tan = curve.getTangentAt(0.01).normalize();
+      car.pos.copy(p); car.vel.set(0, 0, 0); car.head = Math.atan2(-tan.x, -tan.z);
+      car.yaw = car.charge = car.boost = car.time = 0;
+    }
+    reset();
+
+    const $ = id => document.getElementById(id);
+    const camPos = new THREE.Vector3(0, 8, 12), camLook = new THREE.Vector3();
+    let last = performance.now();
+
+    function loop(now) {
+      requestAnimationFrame(loop);
+      const dt = Math.min((now - last) / 1000, 0.05); last = now; car.time += dt;
+
+      const thr = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
+      const str = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
+      const held = Boolean(keys.Space || keys.ShiftLeft || keys.ShiftRight);
+
+      const fwd = new THREE.Vector3(-Math.sin(car.head), 0, -Math.cos(car.head));
+      const rgt = new THREE.Vector3(Math.cos(car.head), 0, -Math.sin(car.head));
+      let fSpd = car.vel.dot(fwd), lSpd = car.vel.dot(rgt), spd = car.vel.length();
+
+      if (held && Math.abs(str) > 0 && fSpd > 10) {
+        car.drift = true; car.charge = Math.min(1, car.charge + dt * 0.7);
+        car.score += Math.round(dt * 120 * (1 + car.charge));
+      } else {
+        if (car.drift && car.charge >= 0.35) { car.boost = 0.8 + car.charge * 1.1; car.score += Math.round(car.charge * 250); }
+        car.drift = false; car.charge = Math.max(0, car.charge - dt * 1.4);
+      }
+      car.boost = Math.max(0, car.boost - dt);
+
+      const bMult = car.boost > 0 ? 1.32 : 1;
+      fSpd = THREE.MathUtils.clamp((fSpd + thr * 34 * bMult * dt + (car.boost > 0 ? 14 * dt : 0)) * Math.pow(0.45, dt), -16, 44 * bMult);
+      const sFac = THREE.MathUtils.clamp(Math.abs(fSpd) / 10, 0, 1) * (fSpd >= -0.1 ? 1 : -1);
+      car.yaw = THREE.MathUtils.lerp(car.yaw, str * (car.drift ? 3.15 : 2.35) * sFac, 1 - Math.exp(-12 * dt));
+      car.head += car.yaw * dt;
+
+      lSpd *= Math.exp(-(car.drift ? 2.1 : 9.5) * dt);
+      if (car.drift) lSpd -= str * 6.5 * dt;
+
+      const nFwd = new THREE.Vector3(-Math.sin(car.head), 0, -Math.cos(car.head));
+      const nRgt = new THREE.Vector3(Math.cos(car.head), 0, -Math.sin(car.head));
+      car.vel.copy(nFwd).multiplyScalar(fSpd).addScaledVector(nRgt, lSpd);
+      car.pos.addScaledVector(car.vel, dt);
+
+      bodyGrp.rotation.z = THREE.MathUtils.lerp(bodyGrp.rotation.z, THREE.MathUtils.clamp(-str * 0.11 - lSpd * 0.008, -0.15, 0.15), 1 - Math.exp(-10 * dt));
+      carRoot.position.copy(car.pos); carRoot.rotation.set(0, car.head, 0);
+
+      flameL.visible = flameR.visible = car.boost > 0;
+      if (car.drift && spd > 8) {
+        [-1.04, 1.04].forEach(sx => {
+          dummy.position.set(sx, 0.04, -1.25).applyMatrix4(carRoot.matrixWorld);
+          dummy.rotation.set(0, car.head, 0); dummy.updateMatrix();
+          skidInst.setMatrixAt(skidIdx, dummy.matrix); skidIdx = (skidIdx + 1) % maxSkids;
+        });
+        skidInst.instanceMatrix.needsUpdate = true;
+      }
+
+      camPos.lerp(car.pos.clone().addScaledVector(nFwd, -8.5).add(new THREE.Vector3(0, 4.2, 0)), 1 - Math.exp(-7 * dt));
+      camera.position.copy(camPos);
+      camLook.copy(car.pos).addScaledVector(nFwd, 7).add(new THREE.Vector3(0, 1.2, 0));
+      camera.lookAt(camLook);
+
+      $('spd').textContent = Math.round(spd * 4.2);
+      $('score').textContent = car.score.toLocaleString();
+      $('time').textContent = `${car.time.toFixed(1)}s`;
+      $('boost').style.width = `${Math.round(car.charge * 100)}%`;
+      $('badge').classList.toggle('on', car.drift);
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

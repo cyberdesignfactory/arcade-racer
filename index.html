@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Sunset Drift Racer</title>
+  <link rel="stylesheet" href="./style.css" />
+  <script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script>
+</head>
+<body>
+  <div id="hud">
+    <div class="row top">
+      <div class="panel"><div class="lbl">Pos / Lap</div><div class="val"><span id="pos">1st</span> &bull; <span id="lap">1</span></div><div id="badge">DRIFTING +BOOST</div></div>
+      <div class="panel"><div class="lbl">Drift Score</div><div class="val" id="score">0</div></div>
+      <div class="panel" style="text-align:right"><div class="lbl">Lap / Best</div><div class="val" id="time">0.0s</div><div class="lbl" id="best">Best: --</div></div>
+    </div>
+    <div class="row">
+      <div class="panel"><div class="lbl">Speed &amp; Turbo</div><div class="val"><span id="spd">0</span> KM/H</div><div class="bar-bg"><div id="boost"></div></div></div>
+      <div class="panel" style="font-size:11px">WASD/Arrows: Drive | Space: Drift | M: Mute | R: Reset</div>
+    </div>
+  </div>
+  <div id="touch-ui" style="display:none;position:fixed;inset:0;pointer-events:none;z-index:20">
+  <div style="position:fixed;top:14px;left:50%;transform:translateX(-50%);display:flex;gap:14px;pointer-events:auto">
+    <button data-tap="KeyR" style="padding:16px 24px;border-radius:14px;background:rgba(16,12,28,0.85);color:#ffb88c;font-size:18px;font-weight:900;border:2px solid rgba(255,170,120,0.55);touch-action:none">RESET</button>
+    <button data-tap="KeyM" style="padding:16px 24px;border-radius:14px;background:rgba(16,12,28,0.85);color:#ffb88c;font-size:18px;font-weight:900;border:2px solid rgba(255,170,120,0.55);touch-action:none">MUTE</button>
+  </div>
+  <div style="position:fixed;bottom:16px;left:16px;pointer-events:auto">
+    <button data-k="Space" style="width:clamp(155px,28vw,210px);height:clamp(125px,24vh,175px);border-radius:28px;background:rgba(255,180,80,0.45);color:#fff;font-size:clamp(24px,4vw,32px);font-weight:900;letter-spacing:0.05em;border:3px solid #ffb88c;touch-action:none">DRIFT</button>
+  </div>
+  <div style="position:fixed;bottom:16px;right:16px;display:flex;gap:14px;align-items:flex-end;pointer-events:auto">
+    <button data-k="KeyS" style="width:clamp(115px,19vw,155px);height:clamp(125px,22vh,165px);border-radius:28px;background:rgba(255,80,80,0.42);color:#fff;font-size:clamp(22px,3.6vw,28px);font-weight:900;border:3px solid #ff7b54;touch-action:none">BRK</button>
+    <button data-k="KeyW" style="width:clamp(135px,22vw,180px);height:clamp(135px,24vh,180px);border-radius:32px;background:rgba(80,255,160,0.42);color:#fff;font-size:clamp(26px,4.2vw,34px);font-weight:900;border:3px solid #4ef2ff;touch-action:none">GAS</button>
+  </div>
+</div>
+  <script type="module" src="./game.js"></script>
+  <script src="./controls.js"></script>
+</body>
+</html>
