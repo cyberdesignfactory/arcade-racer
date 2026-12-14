@@ -3,22 +3,25 @@ import * as THREE from "three";
 
     let actx, engOsc, engGain, screechGain, muted = false;
     function initAudio() {
-      if (actx) return;
-      actx = new (window.AudioContext || window.webkitAudioContext)();
-      engOsc = actx.createOscillator(); engOsc.type = "sawtooth";
-      const filter = actx.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = 320;
-      engGain = actx.createGain(); engGain.gain.value = 0.04;
-      engOsc.connect(filter); filter.connect(engGain); engGain.connect(actx.destination); engOsc.start();
-      const buf = actx.createBuffer(1, actx.sampleRate * 2, actx.sampleRate);
-      const data = buf.getChannelData(0);
-      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-      const noise = actx.createBufferSource(); noise.buffer = buf; noise.loop = true;
-      const bp = actx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1100; bp.Q.value = 4;
-      screechGain = actx.createGain(); screechGain.gain.value = 0;
-      noise.connect(bp); bp.connect(screechGain); screechGain.connect(actx.destination); noise.start();
+      if (!actx) {
+        actx = new (window.AudioContext || window.webkitAudioContext)();
+        engOsc = actx.createOscillator(); engOsc.type = "sawtooth";
+        const filter = actx.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = 320;
+        engGain = actx.createGain(); engGain.gain.value = 0.04;
+        engOsc.connect(filter); filter.connect(engGain); engGain.connect(actx.destination); engOsc.start();
+        const buf = actx.createBuffer(1, actx.sampleRate * 2, actx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+        const noise = actx.createBufferSource(); noise.buffer = buf; noise.loop = true;
+        const bp = actx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1100; bp.Q.value = 4;
+        screechGain = actx.createGain(); screechGain.gain.value = 0;
+        noise.connect(bp); bp.connect(screechGain); screechGain.connect(actx.destination); noise.start();
+      }
+      if (actx.state === "suspended") actx.resume();
     }
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(innerWidth, innerHeight);
     document.body.appendChild(renderer.domElement);
 
@@ -26,6 +29,12 @@ import * as THREE from "three";
     scene.background = new THREE.Color(0x2b193d);
     scene.fog = new THREE.FogExp2(0x3a1f47, 0.0045);
     const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 800);
+    addEventListener("resize", () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(innerWidth, innerHeight);
+    });
     scene.add(new THREE.HemisphereLight(0xffb38a, 0x2c1b47, 1.1));
     const sun = new THREE.DirectionalLight(0xff8c5a, 2.0); sun.position.set(90, 55, -80); scene.add(sun);
 
@@ -70,21 +79,22 @@ import * as THREE from "three";
         m.position.set(x, y, z); body.add(m);
       };
       box(1.9, 0.55, 4.1, color, 0, 0.65, 0);
-      box(1.55, 0.48, 1.9, 0x181526, 0, 1.12, -0.15);
-      box(2.05, 0.1, 0.45, 0xffd166, 0, 1.15, -1.85);
+      box(1.55, 0.48, 1.9, 0x181526, 0, 1.12, 0.15);
+      box(2.05, 0.1, 0.45, 0xffd166, 0, 1.15, 1.85);
       scene.add(root); return { root, body };
     }
 
     const playerMesh = makeCar(0xff4d6d);
     const flameL = new THREE.Mesh(new THREE.ConeGeometry(0.14, 1.1, 8), new THREE.MeshBasicMaterial({ color: 0x4ef2ff }));
-    flameL.rotation.x = -Math.PI / 2; flameL.position.set(-0.42, 0.52, -2.55);
+    flameL.rotation.x = Math.PI / 2; flameL.position.set(-0.42, 0.52, 2.55);
     const flameR = flameL.clone(); flameR.position.x = 0.42;
     playerMesh.body.add(flameL, flameR);
 
+    const rivalStarts = [0.03, 0.05, 0.07];
     const rivals = [
-      { ...makeCar(0x4ef2ff), t: 0.03, lane: -3.5, spd: 0.046 },
-      { ...makeCar(0xa855f7), t: 0.05, lane: 3.5, spd: 0.049 },
-      { ...makeCar(0x22c55e), t: 0.07, lane: 0, spd: 0.052 }
+      { ...makeCar(0x4ef2ff), t: rivalStarts[0], lap: 1, lane: -3.5, spd: 0.046 },
+      { ...makeCar(0xa855f7), t: rivalStarts[1], lap: 1, lane: 3.5, spd: 0.049 },
+      { ...makeCar(0x22c55e), t: rivalStarts[2], lap: 1, lane: 0, spd: 0.052 }
     ];
 
     const maxSkids = 350, skidGeo = new THREE.PlaneGeometry(0.34, 0.85); skidGeo.rotateX(-Math.PI / 2);
@@ -94,8 +104,12 @@ import * as THREE from "three";
     scene.add(skidInst);
 
     const keys = {};
+    addEventListener("pointerdown", initAudio, { passive: true });
+    addEventListener("touchstart", initAudio, { passive: true });
+    addEventListener("blur", () => { for (const k in keys) keys[k] = false; });
     addEventListener("keydown", e => {
-      initAudio(); keys[e.code] = true;
+      if (e.isTrusted) initAudio();
+      keys[e.code] = true;
       if (e.code === "KeyR") reset();
       if (e.code === "KeyM") muted = !muted;
     });
@@ -105,7 +119,9 @@ import * as THREE from "three";
     function reset() {
       const p = curve.getPointAt(0.01), tan = curve.getTangentAt(0.01).normalize();
       car.pos.copy(p); car.vel.set(0, 0, 0); car.head = Math.atan2(-tan.x, -tan.z);
-      car.yaw = car.charge = car.boost = car.time = 0; car.lastT = 0.01; car.passedHalf = false;
+      car.yaw = car.charge = car.boost = car.time = car.score = 0;
+      car.lap = 1; car.lastT = 0.01; car.passedHalf = false; car.drift = false;
+      rivals.forEach((rv, i) => { rv.t = rivalStarts[i]; rv.lap = 1; });
     }
     reset();
 
@@ -146,7 +162,9 @@ import * as THREE from "three";
       if (near.dist > halfW + 1.6) {
         const inward = near.p.clone().sub(car.pos).setY(0).normalize();
         car.pos.copy(near.p).addScaledVector(inward, -(halfW + 1.5));
-        car.vel.multiplyScalar(0.72);
+        const outVel = car.vel.dot(inward);
+        if (outVel < 0) car.vel.addScaledVector(inward, -outVel * 1.15);
+        car.vel.multiplyScalar(0.82);
       }
       if (near.t > 0.45 && near.t < 0.55) car.passedHalf = true;
       if (car.passedHalf && near.t < 0.05 && car.lastT > 0.9) {
@@ -175,7 +193,7 @@ import * as THREE from "three";
       flameL.visible = flameR.visible = car.boost > 0;
       if (car.drift && spd > 8) {
         [-1.04, 1.04].forEach(sx => {
-          dummy.position.set(sx, 0.04, -1.25).applyMatrix4(playerMesh.root.matrixWorld);
+          dummy.position.set(sx, 0.04, 1.25).applyMatrix4(playerMesh.root.matrixWorld);
           dummy.rotation.set(0, car.head, 0); dummy.updateMatrix();
           skidInst.setMatrixAt(skidIdx, dummy.matrix); skidIdx = (skidIdx + 1) % maxSkids;
         });
@@ -185,12 +203,14 @@ import * as THREE from "three";
       let rank = 1;
       const playerProg = car.lap + near.t;
       for (const rv of rivals) {
-        rv.t = (rv.t + rv.spd * dt) % 1;
+        const nextT = rv.t + rv.spd * dt;
+        if (nextT >= 1) rv.lap++;
+        rv.t = nextT % 1;
         const rp = curve.getPointAt(rv.t), rtan = curve.getTangentAt(rv.t).normalize();
         const rright = new THREE.Vector3().crossVectors(rtan, new THREE.Vector3(0, 1, 0)).normalize();
         rv.root.position.copy(rp).addScaledVector(rright, rv.lane);
         rv.root.rotation.set(0, Math.atan2(-rtan.x, -rtan.z), 0);
-        if (1 + rv.t > playerProg) rank++;
+        if (rv.lap + rv.t > playerProg) rank++;
         if (car.pos.distanceTo(rv.root.position) < 2.6) {
           const push = car.pos.clone().sub(rv.root.position).setY(0).normalize();
           car.pos.addScaledVector(push, 0.4); car.vel.multiplyScalar(0.85);

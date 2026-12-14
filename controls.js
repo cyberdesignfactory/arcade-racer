@@ -11,6 +11,7 @@
     let raw = 0;
     if (angle === 90) raw = e.beta;
     else if (angle === -90 || angle === 270) raw = -e.beta;
+    else if (angle === 180) raw = -e.gamma;
     else raw = e.gamma;
     const dead = 4, maxTilt = 28;
     if (Math.abs(raw) < dead) { window.tiltSteer = 0; return; }
@@ -39,15 +40,17 @@
   }
 
   if (isTouch) setTouchMode(true);
+  addEventListener("blur", () => { window.tiltSteer = 0; });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) window.tiltSteer = 0; });
   addEventListener("keydown", e => { if (e.isTrusted && ui.style.display !== "none") setTouchMode(false); });
   addEventListener("touchstart", () => { if (ui.style.display === "none") setTouchMode(true); }, { passive: true });
 
   ui.querySelectorAll("button[data-k]").forEach(btn => {
     const code = btn.dataset.k;
     const fire = type => dispatchEvent(new KeyboardEvent(type, { code }));
-    btn.addEventListener("touchstart", e => { e.preventDefault(); e.stopPropagation(); enableTilt(); fire("keydown"); });
-    btn.addEventListener("touchend", e => { e.preventDefault(); e.stopPropagation(); fire("keyup"); });
-    btn.addEventListener("touchcancel", e => { e.preventDefault(); fire("keyup"); });
+    btn.addEventListener("touchstart", e => { e.preventDefault(); e.stopPropagation(); enableTilt(); fire("keydown"); }, { passive: false });
+    btn.addEventListener("touchend", e => { e.preventDefault(); e.stopPropagation(); fire("keyup"); }, { passive: false });
+    btn.addEventListener("touchcancel", e => { e.preventDefault(); fire("keyup"); }, { passive: false });
   });
 
   ui.querySelectorAll("button[data-tap]").forEach(btn => {
@@ -55,6 +58,6 @@
       e.preventDefault(); e.stopPropagation();
       dispatchEvent(new KeyboardEvent("keydown", { code: btn.dataset.tap }));
       setTimeout(() => dispatchEvent(new KeyboardEvent("keyup", { code: btn.dataset.tap })), 60);
-    });
+    }, { passive: false });
   });
 })();
