@@ -69,6 +69,160 @@ import * as THREE from "three";
     }
     scene.add(postInst);
 
+    // Low-poly Sunset Scenery (Instanced for Mobile Performance)
+    const safeClearance = halfW + 4.2;
+    function isSafeFromSpline(x, z, extra = 0) {
+      const minSq = Math.pow(safeClearance + extra, 2);
+      for (let s = 0; s < samples.length; s++) {
+        const dx = x - samples[s].p.x;
+        const dz = z - samples[s].p.z;
+        if (dx * dx + dz * dz < minSq) return false;
+      }
+      return true;
+    }
+
+    let prngSeed = 98765;
+    function rnd() {
+      prngSeed = (prngSeed * 9301 + 49297) % 233280;
+      return prngSeed / 233280;
+    }
+
+    // 1. Neon Roadside Light Poles
+    const poleCount = 48;
+    const poleShaftGeo = new THREE.CylinderGeometry(0.14, 0.22, 5.8, 6); poleShaftGeo.translate(0, 2.9, 0);
+    const poleArmGeo = new THREE.BoxGeometry(1.4, 0.18, 0.25); poleArmGeo.translate(0.5, 5.7, 0);
+    const poleGlowGeo = new THREE.BoxGeometry(1.1, 0.22, 0.32); poleGlowGeo.translate(0.5, 5.55, 0);
+
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x1d1728, roughness: 0.5, metalness: 0.8 });
+    const poleGlowMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+    const poleShaftInst = new THREE.InstancedMesh(poleShaftGeo, poleMat, poleCount);
+    const poleArmInst = new THREE.InstancedMesh(poleArmGeo, poleMat, poleCount);
+    const poleGlowInst = new THREE.InstancedMesh(poleGlowGeo, poleGlowMat, poleCount);
+
+    const neonColors = [new THREE.Color(0x00f3ff), new THREE.Color(0xff007f), new THREE.Color(0xffd166)];
+    let placedPoles = 0;
+    for (let i = 0; i < poleCount; i++) {
+      const t = i / poleCount, p = curve.getPointAt(t), tan = curve.getTangentAt(t).normalize();
+      const right = new THREE.Vector3().crossVectors(tan, new THREE.Vector3(0, 1, 0)).normalize();
+      const side = (i % 2 === 0) ? 1 : -1;
+      const polePos = p.clone().addScaledVector(right, side * (halfW + 4.8));
+      if (isSafeFromSpline(polePos.x, polePos.z, 0.2)) {
+        const rotY = Math.atan2(-tan.x, -tan.z) + (side < 0 ? Math.PI : 0);
+        dummy.position.copy(polePos); dummy.rotation.set(0, rotY, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
+        poleShaftInst.setMatrixAt(placedPoles, dummy.matrix);
+        poleArmInst.setMatrixAt(placedPoles, dummy.matrix);
+        poleGlowInst.setMatrixAt(placedPoles, dummy.matrix);
+        poleGlowInst.setColorAt(placedPoles, neonColors[i % neonColors.length]);
+        placedPoles++;
+      }
+    }
+    poleShaftInst.count = placedPoles;
+    poleArmInst.count = placedPoles;
+    poleGlowInst.count = placedPoles;
+    if (poleGlowInst.instanceColor) poleGlowInst.instanceColor.needsUpdate = true;
+    scene.add(poleShaftInst, poleArmInst, poleGlowInst);
+
+    // 2. Stylized Pine & Palm Trees
+    const pineTrunkGeo = new THREE.CylinderGeometry(0.2, 0.4, 2.2, 5); pineTrunkGeo.translate(0, 1.1, 0);
+    const pineTrunkMat = new THREE.MeshStandardMaterial({ color: 0x3d253b, roughness: 0.9 });
+    const pineFoliageGeo = new THREE.ConeGeometry(1.8, 4.6, 5); pineFoliageGeo.translate(0, 3.8, 0);
+    const pineFoliageMat = new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.65, flatShading: true });
+
+    const palmTrunkGeo = new THREE.CylinderGeometry(0.15, 0.35, 4.2, 5); palmTrunkGeo.translate(0, 2.1, 0);
+    const palmTrunkMat = new THREE.MeshStandardMaterial({ color: 0x4a2e38, roughness: 0.9 });
+    const palmFoliageGeo = new THREE.ConeGeometry(2.4, 1.4, 6); palmFoliageGeo.translate(0, 4.4, 0);
+    const palmFoliageMat = new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.55, flatShading: true });
+
+    const maxTrees = 120;
+    const pineTrunkInst = new THREE.InstancedMesh(pineTrunkGeo, pineTrunkMat, maxTrees);
+    const pineFoliageInst = new THREE.InstancedMesh(pineFoliageGeo, pineFoliageMat, maxTrees);
+    const palmTrunkInst = new THREE.InstancedMesh(palmTrunkGeo, palmTrunkMat, maxTrees);
+    const palmFoliageInst = new THREE.InstancedMesh(palmFoliageGeo, palmFoliageMat, maxTrees);
+
+    let pinePlaced = 0, palmPlaced = 0;
+    for (let attempts = 0; attempts < 450; attempts++) {
+      const rx = (rnd() - 0.4) * 450;
+      const rz = (rnd() - 0.5) * 420;
+      if (isSafeFromSpline(rx, rz, 0.6)) {
+        const sc = 0.75 + rnd() * 0.65;
+        const ry = rnd() * Math.PI * 2;
+        dummy.position.set(rx, 0, rz);
+        dummy.rotation.set(0, ry, 0);
+        dummy.scale.set(sc, sc, sc);
+        dummy.updateMatrix();
+
+        if (rnd() > 0.5 && pinePlaced < maxTrees) {
+          pineTrunkInst.setMatrixAt(pinePlaced, dummy.matrix);
+          pineFoliageInst.setMatrixAt(pinePlaced, dummy.matrix);
+          pinePlaced++;
+        } else if (palmPlaced < maxTrees) {
+          palmTrunkInst.setMatrixAt(palmPlaced, dummy.matrix);
+          palmFoliageInst.setMatrixAt(palmPlaced, dummy.matrix);
+          palmPlaced++;
+        }
+      }
+    }
+    pineTrunkInst.count = pinePlaced; pineFoliageInst.count = pinePlaced;
+    palmTrunkInst.count = palmPlaced; palmFoliageInst.count = palmPlaced;
+    scene.add(pineTrunkInst, pineFoliageInst, palmTrunkInst, palmFoliageInst);
+
+    // 3. Jagged Purple Background Mountains & Rocks
+    const mountainGeo = new THREE.ConeGeometry(1, 1, 5); mountainGeo.translate(0, 0.5, 0);
+    const mountainMat = new THREE.MeshStandardMaterial({ color: 0x4c1d95, roughness: 0.95, flatShading: true });
+    const maxMountains = 45;
+    const mountainInst = new THREE.InstancedMesh(mountainGeo, mountainMat, maxMountains);
+    const purpleShades = [new THREE.Color(0x381254), new THREE.Color(0x4c1d95), new THREE.Color(0x581c87), new THREE.Color(0x6b21a8), new THREE.Color(0x2e1065)];
+
+    let mPlaced = 0;
+    for (let i = 0; i < maxMountains; i++) {
+      const ang = (i / maxMountains) * Math.PI * 2 + rnd() * 0.15;
+      const dist = 140 + rnd() * 180;
+      const mx = 65 + Math.cos(ang) * dist;
+      const mz = Math.sin(ang) * dist;
+      if (isSafeFromSpline(mx, mz, 12)) {
+        const sx = 25 + rnd() * 45;
+        const sy = 30 + rnd() * 60;
+        const sz = 25 + rnd() * 45;
+        dummy.position.set(mx, 0, mz);
+        dummy.rotation.set(0, rnd() * Math.PI * 2, 0);
+        dummy.scale.set(sx, sy, sz);
+        dummy.updateMatrix();
+        mountainInst.setMatrixAt(mPlaced, dummy.matrix);
+        mountainInst.setColorAt(mPlaced, purpleShades[i % purpleShades.length]);
+        mPlaced++;
+      }
+    }
+    mountainInst.count = mPlaced;
+    if (mountainInst.instanceColor) mountainInst.instanceColor.needsUpdate = true;
+    scene.add(mountainInst);
+
+    const rockGeo = new THREE.DodecahedronGeometry(1, 0); rockGeo.translate(0, 0.5, 0);
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x581c87, roughness: 0.85, flatShading: true });
+    const maxRocks = 75;
+    const rockInst = new THREE.InstancedMesh(rockGeo, rockMat, maxRocks);
+
+    let rPlaced = 0;
+    for (let attempts = 0; attempts < 250; attempts++) {
+      const rx = (rnd() - 0.4) * 420;
+      const rz = (rnd() - 0.5) * 400;
+      if (isSafeFromSpline(rx, rz, 0.8) && rPlaced < maxRocks) {
+        const sx = 2 + rnd() * 4;
+        const sy = 2.5 + rnd() * 5.5;
+        const sz = 2 + rnd() * 4;
+        dummy.position.set(rx, 0, rz);
+        dummy.rotation.set(rnd() * 0.4, rnd() * Math.PI * 2, rnd() * 0.4);
+        dummy.scale.set(sx, sy, sz);
+        dummy.updateMatrix();
+        rockInst.setMatrixAt(rPlaced, dummy.matrix);
+        rockInst.setColorAt(rPlaced, purpleShades[attempts % purpleShades.length]);
+        rPlaced++;
+      }
+    }
+    rockInst.count = rPlaced;
+    if (rockInst.instanceColor) rockInst.instanceColor.needsUpdate = true;
+    scene.add(rockInst);
+
     const startLine = new THREE.Mesh(new THREE.PlaneGeometry(halfW * 2, 2.2), new THREE.MeshBasicMaterial({ color: 0xffd166 }));
     startLine.rotation.x = -Math.PI / 2; startLine.position.copy(curve.getPointAt(0)).setY(0.04);
     scene.add(startLine);
