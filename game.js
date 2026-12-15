@@ -41,29 +41,93 @@ import * as THREE from "three";
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(1000, 1000), new THREE.MeshStandardMaterial({ color: 0x3b2448, roughness: 0.95 }));
     ground.rotation.x = -Math.PI / 2; ground.position.y = -0.1; scene.add(ground);
 
-    const pts = [[0,0,0],[0,0,-75],[45,0,-135],[125,0,-120],[155,0,-45],[105,0,25],[145,0,95],[85,0,145],[5,0,110],[-15,0,50]].map(p => new THREE.Vector3(...p));
+    const pts = [
+      [0, 0, 0], [0, 3, -75], [45, 14, -135], [125, 18, -120], [155, 8, -45],
+      [105, 2, 25], [145, 12, 95], [85, 10, 145], [5, 3, 110], [-15, 0, 50]
+    ].map(p => new THREE.Vector3(...p));
     const curve = new THREE.CatmullRomCurve3(pts, true);
-    const halfW = 9.5, segs = 260, pos = [], idx = [], samples = [];
+    const halfW = 9.5, segs = 260, pos = [], uvs = [], idx = [], samples = [];
+    const skirtPos = [], skirtIdx = [];
+
+    function getBankAngle(t) {
+      const t0 = (t - 0.01 + 1) % 1, t1 = (t + 0.01) % 1;
+      const tan0 = curve.getTangentAt(t0).normalize();
+      const tan1 = curve.getTangentAt(t1).normalize();
+      const right = new THREE.Vector3().crossVectors(tan0, new THREE.Vector3(0, 1, 0)).normalize();
+      return THREE.MathUtils.clamp(tan1.sub(tan0).dot(right) * 2.2, -0.14, 0.14);
+    }
 
     for (let i = 0; i <= segs; i++) {
       const t = i / segs, p = curve.getPointAt(t), tan = curve.getTangentAt(t).normalize();
-      if (i < segs) samples.push({ t, p, tan });
-      const right = new THREE.Vector3().crossVectors(tan, new THREE.Vector3(0, 1, 0)).normalize();
+      const bank = getBankAngle(t);
+      const right = new THREE.Vector3().crossVectors(tan, new THREE.Vector3(0, 1, 0)).normalize().applyAxisAngle(tan, bank);
+      if (i < segs) samples.push({ t, p, tan, bank, right });
       const l = p.clone().addScaledVector(right, -halfW), r = p.clone().addScaledVector(right, halfW);
-      pos.push(l.x, 0.02, l.z, r.x, 0.02, r.z);
-      if (i < segs) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+      pos.push(l.x, l.y + 0.02, l.z, r.x, r.y + 0.02, r.z);
+      uvs.push(0, t * 40, 1, t * 40);
+      skirtPos.push(
+        l.x, l.y + 0.02, l.z, l.x, -0.2, l.z,
+        r.x, r.y + 0.02, r.z, r.x, -0.2, r.z
+      );
+      if (i < segs) {
+        const a = i * 2;
+        idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+        const sa = i * 4;
+        skirtIdx.push(sa, sa + 1, sa + 4, sa + 1, sa + 5, sa + 4);
+        skirtIdx.push(sa + 2, sa + 6, sa + 3, sa + 3, sa + 6, sa + 7);
+      }
     }
     const roadGeo = new THREE.BufferGeometry();
     roadGeo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-    roadGeo.setIndex(idx); roadGeo.computeVertexNormals();
-    scene.add(new THREE.Mesh(roadGeo, new THREE.MeshStandardMaterial({ color: 0x23202e, roughness: 0.75 })));
+    roadGeo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+    roadGeo.setIndex(idx);
+    roadGeo.computeVertexNormals();
+    const normAttr = roadGeo.getAttribute("normal");
+    for (let i = 0; i < normAttr.count; i++) {
+      if (normAttr.getY(i) < 0) {
+        normAttr.setXYZ(i, -normAttr.getX(i), -normAttr.getY(i), -normAttr.getZ(i));
+      }
+    }
+    normAttr.needsUpdate = true;
+
+    const roadCanvas = document.createElement("canvas");
+    roadCanvas.width = 256;
+    roadCanvas.height = 256;
+    const rctx = roadCanvas.getContext("2d");
+    rctx.fillStyle = "#191722";
+    rctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 1800; i++) {
+      const nx = (i * 73) % 256;
+      const ny = (i * 137) % 256;
+      rctx.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.04)" : "rgba(0,0,0,0.18)";
+      rctx.fillRect(nx, ny, 2, 2);
+    }
+    rctx.fillStyle = "#e2e8f0";
+    rctx.fillRect(6, 0, 8, 256);
+    rctx.fillRect(242, 0, 8, 256);
+    rctx.fillStyle = "#ffd166";
+    rctx.fillRect(124, 24, 8, 128);
+
+    const roadTex = new THREE.CanvasTexture(roadCanvas);
+    roadTex.wrapS = THREE.ClampToEdgeWrapping;
+    roadTex.wrapT = THREE.RepeatWrapping;
+    roadTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+
+    scene.add(new THREE.Mesh(roadGeo, new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.75, side: THREE.DoubleSide })));
+
+    const skirtGeo = new THREE.BufferGeometry();
+    skirtGeo.setAttribute("position", new THREE.Float32BufferAttribute(skirtPos, 3));
+    skirtGeo.setIndex(skirtIdx);
+    skirtGeo.computeVertexNormals();
+    scene.add(new THREE.Mesh(skirtGeo, new THREE.MeshStandardMaterial({ color: 0x14101d, roughness: 0.9, side: THREE.DoubleSide })));
 
     const postInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.45, 0.85, 0.45), new THREE.MeshStandardMaterial({ color: 0xff7b54 }), 140);
     const dummy = new THREE.Object3D();
     for (let i = 0; i < 140; i++) {
       const t = i / 140, p = curve.getPointAt(t), tan = curve.getTangentAt(t).normalize();
-      const right = new THREE.Vector3().crossVectors(tan, new THREE.Vector3(0, 1, 0)).normalize();
-      dummy.position.copy(p).addScaledVector(right, (i % 2 ? 1 : -1) * (halfW + 1.8)).setY(0.42);
+      const right = new THREE.Vector3().crossVectors(tan, new THREE.Vector3(0, 1, 0)).normalize().applyAxisAngle(tan, getBankAngle(t));
+      dummy.position.copy(p).addScaledVector(right, (i % 2 ? 1 : -1) * (halfW + 1.8));
+      dummy.position.y += 0.42;
       dummy.rotation.set(0, Math.atan2(tan.x, tan.z), 0); dummy.updateMatrix();
       postInst.setMatrixAt(i, dummy.matrix);
     }
@@ -257,7 +321,10 @@ import * as THREE from "three";
     scene.add(rockInst);
 
     const startLine = new THREE.Mesh(new THREE.PlaneGeometry(halfW * 2, 2.2), new THREE.MeshBasicMaterial({ color: 0xffd166 }));
-    startLine.rotation.x = -Math.PI / 2; startLine.position.copy(curve.getPointAt(0)).setY(0.04);
+    const startP = curve.getPointAt(0), startTan = curve.getTangentAt(0).normalize();
+    startLine.position.copy(startP); startLine.position.y += 0.04;
+    startLine.rotation.order = "YXZ";
+    startLine.rotation.set(-Math.PI / 2 + Math.asin(THREE.MathUtils.clamp(startTan.y, -1, 1)), Math.atan2(-startTan.x, -startTan.z), 0);
     scene.add(startLine);
     function makeCar(color) {
       const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
@@ -302,11 +369,11 @@ import * as THREE from "three";
     });
     addEventListener("keyup", e => { keys[e.code] = false; });
 
-    const car = { pos: new THREE.Vector3(), vel: new THREE.Vector3(), head: 0, yaw: 0, charge: 0, boost: 0, drift: false, score: 0, time: 0, best: null, lap: 1, lastT: 0.01, passedHalf: false };
+    const car = { pos: new THREE.Vector3(), vel: new THREE.Vector3(), head: 0, pitch: 0, yaw: 0, charge: 0, boost: 0, drift: false, score: 0, time: 0, best: null, lap: 1, lastT: 0.01, passedHalf: false };
     function reset() {
       const p = curve.getPointAt(0.01), tan = curve.getTangentAt(0.01).normalize();
       car.pos.copy(p); car.vel.set(0, 0, 0); car.head = Math.atan2(-tan.x, -tan.z);
-      car.yaw = car.charge = car.boost = car.time = car.score = 0;
+      car.pitch = car.yaw = car.charge = car.boost = car.time = car.score = 0;
       car.lap = 1; car.lastT = 0.01; car.passedHalf = false; car.drift = false;
       rivals.forEach((rv, i) => { rv.t = rivalStarts[i]; rv.lap = 1; });
     }
@@ -314,7 +381,11 @@ import * as THREE from "three";
 
     function nearestTrack(p) {
       let best = samples[0], minD = Infinity;
-      for (const s of samples) { const d = p.distanceToSquared(s.p); if (d < minD) { minD = d; best = s; } }
+      for (const s of samples) {
+        const dx = p.x - s.p.x, dz = p.z - s.p.z;
+        const d = dx * dx + dz * dz;
+        if (d < minD) { minD = d; best = s; }
+      }
       return { ...best, dist: Math.sqrt(minD) };
     }
 
@@ -373,15 +444,21 @@ import * as THREE from "three";
       const nRgt = new THREE.Vector3(Math.cos(car.head), 0, -Math.sin(car.head));
       car.vel.copy(nFwd).multiplyScalar(fSpd).addScaledVector(nRgt, lSpd);
       car.pos.addScaledVector(car.vel, dt);
+      car.pos.y = THREE.MathUtils.lerp(car.pos.y, near.p.y, 1 - Math.exp(-15 * dt));
+      const forwardSlope = near.tan.y * (nFwd.x * near.tan.x + nFwd.z * near.tan.z);
+      car.pitch = THREE.MathUtils.lerp(car.pitch, Math.asin(THREE.MathUtils.clamp(forwardSlope, -0.5, 0.5)), 1 - Math.exp(-12 * dt));
 
       playerMesh.body.rotation.z = THREE.MathUtils.lerp(playerMesh.body.rotation.z, THREE.MathUtils.clamp(-str * 0.12 - lSpd * 0.009, -0.16, 0.16), 1 - Math.exp(-10 * dt));
-      playerMesh.root.position.copy(car.pos); playerMesh.root.rotation.set(0, car.head, 0);
+      playerMesh.root.position.copy(car.pos);
+      playerMesh.root.rotation.order = "YXZ";
+      playerMesh.root.rotation.set(car.pitch, car.head, 0);
 
       flameL.visible = flameR.visible = car.boost > 0;
       if (car.drift && spd > 8) {
         [-1.04, 1.04].forEach(sx => {
           dummy.position.set(sx, 0.04, 1.25).applyMatrix4(playerMesh.root.matrixWorld);
-          dummy.rotation.set(0, car.head, 0); dummy.updateMatrix();
+          dummy.rotation.order = "YXZ";
+          dummy.rotation.set(car.pitch, car.head, 0); dummy.updateMatrix();
           skidInst.setMatrixAt(skidIdx, dummy.matrix); skidIdx = (skidIdx + 1) % maxSkids;
         });
         skidInst.instanceMatrix.needsUpdate = true;
@@ -394,9 +471,12 @@ import * as THREE from "three";
         if (nextT >= 1) rv.lap++;
         rv.t = nextT % 1;
         const rp = curve.getPointAt(rv.t), rtan = curve.getTangentAt(rv.t).normalize();
-        const rright = new THREE.Vector3().crossVectors(rtan, new THREE.Vector3(0, 1, 0)).normalize();
+        const rbank = getBankAngle(rv.t);
+        const rright = new THREE.Vector3().crossVectors(rtan, new THREE.Vector3(0, 1, 0)).normalize().applyAxisAngle(rtan, rbank);
+        const rpitch = Math.asin(THREE.MathUtils.clamp(rtan.y, -0.5, 0.5));
         rv.root.position.copy(rp).addScaledVector(rright, rv.lane);
-        rv.root.rotation.set(0, Math.atan2(-rtan.x, -rtan.z), 0);
+        rv.root.rotation.order = "YXZ";
+        rv.root.rotation.set(rpitch, Math.atan2(-rtan.x, -rtan.z), -rbank);
         if (rv.lap + rv.t > playerProg) rank++;
         if (car.pos.distanceTo(rv.root.position) < 2.6) {
           const push = car.pos.clone().sub(rv.root.position).setY(0).normalize();
