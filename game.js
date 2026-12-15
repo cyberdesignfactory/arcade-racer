@@ -170,26 +170,59 @@ import * as THREE from "three";
     // 3. Jagged Purple Background Mountains & Rocks
     const mountainGeo = new THREE.ConeGeometry(1, 1, 5); mountainGeo.translate(0, 0.5, 0);
     const mountainMat = new THREE.MeshStandardMaterial({ color: 0x4c1d95, roughness: 0.95, flatShading: true });
-    const maxMountains = 45;
+    const maxMountains = 50;
     const mountainInst = new THREE.InstancedMesh(mountainGeo, mountainMat, maxMountains);
     const purpleShades = [new THREE.Color(0x381254), new THREE.Color(0x4c1d95), new THREE.Color(0x581c87), new THREE.Color(0x6b21a8), new THREE.Color(0x2e1065)];
 
+    function isMountainSafe(mx, mz, mountainRadius) {
+      const minRequiredDist = halfW + mountainRadius + 12;
+      const minRequiredDistSq = minRequiredDist * minRequiredDist;
+      for (let s = 0; s < samples.length; s++) {
+        const dx = mx - samples[s].p.x;
+        const dz = mz - samples[s].p.z;
+        if (dx * dx + dz * dz < minRequiredDistSq) return false;
+      }
+      return true;
+    }
+
     let mPlaced = 0;
-    for (let i = 0; i < maxMountains; i++) {
-      const ang = (i / maxMountains) * Math.PI * 2 + rnd() * 0.15;
-      const dist = 140 + rnd() * 180;
-      const mx = 65 + Math.cos(ang) * dist;
-      const mz = Math.sin(ang) * dist;
-      if (isSafeFromSpline(mx, mz, 12)) {
-        const sx = 25 + rnd() * 45;
-        const sy = 30 + rnd() * 60;
-        const sz = 25 + rnd() * 45;
+    for (let i = 0; i < 200 && mPlaced < maxMountains; i++) {
+      const ang = (i / maxMountains) * Math.PI * 2 + rnd() * 0.2;
+      const dist = 150 + rnd() * 200;
+      let mx = 65 + Math.cos(ang) * dist;
+      let mz = Math.sin(ang) * dist;
+      const sx = 25 + rnd() * 45;
+      const sy = 30 + rnd() * 60;
+      const sz = 25 + rnd() * 45;
+      const mountainRadius = Math.max(sx, sz);
+
+      if (!isMountainSafe(mx, mz, mountainRadius)) {
+        let minDistSq = Infinity;
+        let nearestP = samples[0].p;
+        for (let s = 0; s < samples.length; s++) {
+          const dx = mx - samples[s].p.x;
+          const dz = mz - samples[s].p.z;
+          const dSq = dx * dx + dz * dz;
+          if (dSq < minDistSq) { minDistSq = dSq; nearestP = samples[s].p; }
+        }
+        let dirX = mx - nearestP.x;
+        let dirZ = mz - nearestP.z;
+        let len = Math.hypot(dirX, dirZ);
+        if (len < 0.001) { dirX = 1; dirZ = 0; len = 1; }
+        dirX /= len; dirZ /= len;
+
+        const reqDist = halfW + mountainRadius + 12;
+        mx = nearestP.x + dirX * (reqDist + 5);
+        mz = nearestP.z + dirZ * (reqDist + 5);
+      }
+
+      if (isMountainSafe(mx, mz, mountainRadius)) {
         dummy.position.set(mx, 0, mz);
         dummy.rotation.set(0, rnd() * Math.PI * 2, 0);
         dummy.scale.set(sx, sy, sz);
         dummy.updateMatrix();
         mountainInst.setMatrixAt(mPlaced, dummy.matrix);
-        mountainInst.setColorAt(mPlaced, purpleShades[i % purpleShades.length]);
+        mountainInst.setColorAt(mPlaced, purpleShades[mPlaced % purpleShades.length]);
         mPlaced++;
       }
     }
