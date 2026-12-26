@@ -17,7 +17,7 @@ import * as THREE from "three";
         screechGain = actx.createGain(); screechGain.gain.value = 0;
         noise.connect(bp); bp.connect(screechGain); screechGain.connect(actx.destination); noise.start();
       }
-      if (actx.state === "suspended") actx.resume();
+      if (actx.state === "suspended") actx.resume().catch(() => {});
     }
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -29,12 +29,14 @@ import * as THREE from "three";
     scene.background = new THREE.Color(0x2b193d);
     scene.fog = new THREE.FogExp2(0x3a1f47, 0.0045);
     const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 800);
-    addEventListener("resize", () => {
+    const onResize = () => {
       camera.aspect = innerWidth / innerHeight;
       camera.updateProjectionMatrix();
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(innerWidth, innerHeight);
-    });
+    };
+    addEventListener("resize", onResize);
+    addEventListener("orientationchange", () => setTimeout(onResize, 120));
     scene.add(new THREE.HemisphereLight(0xffb38a, 0x2c1b47, 1.1));
     const sun = new THREE.DirectionalLight(0xff8c5a, 2.0); sun.position.set(90, 55, -80); scene.add(sun);
 
@@ -360,6 +362,8 @@ import * as THREE from "three";
     const keys = {};
     addEventListener("pointerdown", initAudio, { passive: true });
     addEventListener("touchstart", initAudio, { passive: true });
+    addEventListener("touchend", initAudio, { passive: true });
+    addEventListener("click", initAudio, { passive: true });
     addEventListener("blur", () => { for (const k in keys) keys[k] = false; });
     addEventListener("keydown", e => {
       if (e.isTrusted) initAudio();
