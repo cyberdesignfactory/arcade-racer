@@ -30,13 +30,20 @@ import * as THREE from "three";
     scene.fog = new THREE.FogExp2(0x3a1f47, 0.0045);
     const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 800);
     const onResize = () => {
-      camera.aspect = innerWidth / innerHeight;
+      const w = window.innerWidth, h = window.innerHeight;
+      camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      renderer.setSize(innerWidth, innerHeight);
+      renderer.setSize(w, h);
     };
     addEventListener("resize", onResize);
-    addEventListener("orientationchange", () => setTimeout(onResize, 120));
+    addEventListener("orientationchange", () => {
+      onResize();
+      setTimeout(onResize, 120);
+      setTimeout(onResize, 350);
+    });
+    if (window.visualViewport) window.visualViewport.addEventListener("resize", onResize);
+    if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener("change", onResize);
     scene.add(new THREE.HemisphereLight(0xffb38a, 0x2c1b47, 1.1));
     const sun = new THREE.DirectionalLight(0xff8c5a, 2.0); sun.position.set(90, 55, -80); scene.add(sun);
 
@@ -494,7 +501,12 @@ import * as THREE from "three";
         screechGain.gain.value = (!muted && car.drift && spd > 10) ? Math.min(0.06, Math.abs(lSpd) * 0.005) : 0;
       }
 
-      camera.fov = THREE.MathUtils.lerp(camera.fov, car.boost > 0 ? 78 : 62 + Math.min(spd * 0.24, 11), 1 - Math.exp(-6 * dt));
+      const baseFov = car.boost > 0 ? 78 : 62 + Math.min(spd * 0.24, 11);
+      const aspect = camera.aspect || 1;
+      const targetFov = aspect < 1
+        ? Math.min(92, 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(baseFov / 2)) / aspect) * (180 / Math.PI))
+        : baseFov;
+      camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 1 - Math.exp(-6 * dt));
       camera.updateProjectionMatrix();
       camPos.lerp(car.pos.clone().addScaledVector(nFwd, -8.5).add(new THREE.Vector3(0, 4.2, 0)), 1 - Math.exp(-7 * dt));
       camera.position.copy(camPos);

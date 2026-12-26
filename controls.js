@@ -5,20 +5,33 @@
   const hud = document.getElementById("hud");
   const kbHint = document.getElementById("kb-hint");
   const isTouch = navigator.maxTouchPoints > 0 || matchMedia("(pointer: coarse)").matches;
-  const needsPermission = typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function";
+  const isAppleMobile = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const needsPermission = typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function";
 
-  function onTilt(e) {
-    if (!tiltActive || e.beta === null || e.gamma === null) return;
-    const angle = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
-    let raw = 0;
-    if (angle === 90) raw = e.beta;
-    else if (angle === -90 || angle === 270) raw = -e.beta;
-    else if (angle === 180) raw = -e.gamma;
-    else raw = e.gamma;
+  function getOrientationAngle() {
+    if (screen.orientation && typeof screen.orientation.angle === "number") return screen.orientation.angle;
+    return window.orientation || 0;
+  }
+
+  function applyTiltDeg(deg) {
     const dead = 4, maxTilt = 28;
-    if (Math.abs(raw) < dead) { window.tiltSteer = 0; return; }
-    const norm = Math.max(-1, Math.min(1, (Math.abs(raw) - dead) / (maxTilt - dead)));
-    window.tiltSteer = -Math.sign(raw) * norm;
+    if (Math.abs(deg) < dead) { window.tiltSteer = 0; return; }
+    const norm = Math.max(-1, Math.min(1, (Math.abs(deg) - dead) / (maxTilt - dead)));
+    window.tiltSteer = -Math.sign(deg) * norm;
+  }
+
+  function onMotion(e) {
+    const g = e.accelerationIncludingGravity;
+    if (!tiltActive || !g || g.x === null || g.y === null) return;
+    const angle = getOrientationAngle();
+    let lat = 0;
+    if (angle === 90) lat = -g.y;
+    else if (angle === -90 || angle === 270) lat = g.y;
+    else if (angle === 180) lat = -g.x;
+    else lat = g.x;
+    if (!isAppleMobile) lat = -lat;
+    const deg = Math.asin(Math.max(-1, Math.min(1, lat / 9.81))) * (180 / Math.PI);
+    applyTiltDeg(deg);
   }
 
   function enableTilt(fromGesture = false) {
@@ -27,16 +40,16 @@
     if (needsPermission) {
       if (!fromGesture || permRequested) return;
       permRequested = true;
-      DeviceOrientationEvent.requestPermission().then(res => {
+      DeviceMotionEvent.requestPermission().then(res => {
         if (res === "granted") {
-          addEventListener("deviceorientation", onTilt);
+          addEventListener("devicemotion", onMotion);
           listenerBound = true;
         }
       }).catch(() => {
         permRequested = false;
       });
     } else {
-      addEventListener("deviceorientation", onTilt);
+      addEventListener("devicemotion", onMotion);
       listenerBound = true;
     }
   }
@@ -44,7 +57,7 @@
   function setTouchMode(on) {
     ui.style.display = on ? "block" : "none";
     if (kbHint) kbHint.style.display = on ? "none" : "block";
-    hud.style.paddingBottom = on ? "clamp(155px, 27vh, 205px)" : "max(16px, env(safe-area-inset-bottom))";
+    hud.style.paddingBottom = on ? "calc(max(16px, env(safe-area-inset-bottom)) + clamp(135px, 23vh, 190px))" : "max(16px, env(safe-area-inset-bottom))";
     if (on) enableTilt(false);
     else { tiltActive = false; window.tiltSteer = 0; }
   }
