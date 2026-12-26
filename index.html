@@ -21,21 +21,16 @@
     </div>
   </div>
   <div id="touch-ui" style="display:none;position:fixed;inset:0;pointer-events:none;z-index:20">
-  <div style="position:fixed;top:max(76px,calc(env(safe-area-inset-top) + 64px));left:50%;transform:translateX(-50%);display:flex;gap:10px;pointer-events:auto">
-    <button data-tap="KeyR" style="padding:12px 18px;border-radius:14px;background:rgba(16,12,28,0.85);color:#ffb88c;font-size:clamp(14px,2.2vw,17px);font-weight:900;border:2px solid rgba(255,170,120,0.55)">RESET</button>
-    <button data-tap="KeyM" style="padding:12px 18px;border-radius:14px;background:rgba(16,12,28,0.85);color:#ffb88c;font-size:clamp(14px,2.2vw,17px);font-weight:900;border:2px solid rgba(255,170,120,0.55)">MUTE</button>
-    <button id="tilt-btn" style="padding:12px 18px;border-radius:14px;background:rgba(16,12,28,0.85);color:#4ef2ff;font-size:clamp(14px,2.2vw,17px);font-weight:900;border:2px solid rgba(78,242,255,0.55)">TILT: OFF</button>
+  <div style="position:fixed;top:max(76px,calc(env(safe-area-inset-top) + 64px));left:50%;transform:translateX(-50%);display:flex;gap:12px;pointer-events:auto">
+    <button data-tap="KeyR" style="padding:12px 20px;border-radius:14px;background:rgba(16,12,28,0.85);color:#ffb88c;font-size:clamp(14px,2.2vw,17px);font-weight:900;border:2px solid rgba(255,170,120,0.55)">RESET</button>
+    <button data-tap="KeyM" style="padding:12px 20px;border-radius:14px;background:rgba(16,12,28,0.85);color:#ffb88c;font-size:clamp(14px,2.2vw,17px);font-weight:900;border:2px solid rgba(255,170,120,0.55)">MUTE</button>
   </div>
-  <div style="position:fixed;bottom:max(16px,env(safe-area-inset-bottom));left:max(16px,env(safe-area-inset-left));display:flex;gap:12px;align-items:flex-end;pointer-events:auto">
-    <button data-k="ArrowLeft" aria-label="Steer Left" style="width:clamp(95px,15vw,145px);height:clamp(115px,19vh,160px);border-radius:28px;background:rgba(78,242,255,0.28);color:#fff;font-size:clamp(28px,4.5vw,40px);font-weight:900;border:3px solid #4ef2ff">&#9664;</button>
-    <button data-k="ArrowRight" aria-label="Steer Right" style="width:clamp(95px,15vw,145px);height:clamp(115px,19vh,160px);border-radius:28px;background:rgba(78,242,255,0.28);color:#fff;font-size:clamp(28px,4.5vw,40px);font-weight:900;border:3px solid #4ef2ff">&#9654;</button>
+  <div style="position:fixed;bottom:max(16px,env(safe-area-inset-bottom));left:max(16px,env(safe-area-inset-left));pointer-events:auto">
+    <button data-k="Space" style="width:clamp(140px,24vw,200px);height:clamp(115px,20vh,165px);border-radius:28px;background:rgba(255,180,80,0.45);color:#fff;font-size:clamp(22px,3.8vw,30px);font-weight:900;letter-spacing:0.05em;border:3px solid #ffb88c">DRIFT</button>
   </div>
-  <div style="position:fixed;bottom:max(16px,env(safe-area-inset-bottom));right:max(16px,env(safe-area-inset-right));display:flex;flex-direction:column;align-items:flex-end;gap:10px;pointer-events:auto">
-    <button data-k="Space" style="width:clamp(180px,30vw,260px);height:clamp(64px,11vh,86px);border-radius:22px;background:rgba(255,180,80,0.45);color:#fff;font-size:clamp(20px,3.2vw,26px);font-weight:900;letter-spacing:0.05em;border:3px solid #ffb88c">DRIFT</button>
-    <div style="display:flex;gap:12px;align-items:flex-end">
-      <button data-k="KeyS" style="width:clamp(95px,15vw,140px);height:clamp(105px,18vh,145px);border-radius:26px;background:rgba(255,80,80,0.42);color:#fff;font-size:clamp(20px,3.2vw,26px);font-weight:900;border:3px solid #ff7b54">BRK</button>
-      <button data-k="KeyW" style="width:clamp(115px,18vw,165px);height:clamp(115px,20vh,160px);border-radius:30px;background:rgba(80,255,160,0.42);color:#fff;font-size:clamp(22px,3.6vw,30px);font-weight:900;border:3px solid #4ef2ff">GAS</button>
-    </div>
+  <div style="position:fixed;bottom:max(16px,env(safe-area-inset-bottom));right:max(16px,env(safe-area-inset-right));display:flex;gap:12px;align-items:flex-end;pointer-events:auto">
+    <button data-k="KeyS" style="width:clamp(105px,17vw,150px);height:clamp(115px,20vh,160px);border-radius:28px;background:rgba(255,80,80,0.42);color:#fff;font-size:clamp(20px,3.4vw,28px);font-weight:900;border:3px solid #ff7b54">BRK</button>
+    <button data-k="KeyW" style="width:clamp(125px,20vw,175px);height:clamp(125px,22vh,175px);border-radius:32px;background:rgba(80,255,160,0.42);color:#fff;font-size:clamp(24px,4vw,32px);font-weight:900;border:3px solid #4ef2ff">GAS</button>
   </div>
 </div>
   <script type="module" src="./game.js"></script>

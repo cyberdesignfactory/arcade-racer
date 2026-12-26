@@ -1,19 +1,11 @@
 (() => {
   window.tiltSteer = 0;
-  let tiltActive = false, listenerBound = false;
+  let tiltActive = false, listenerBound = false, permRequested = false;
   const ui = document.getElementById("touch-ui");
   const hud = document.getElementById("hud");
   const kbHint = document.getElementById("kb-hint");
-  const tiltBtn = document.getElementById("tilt-btn");
   const isTouch = navigator.maxTouchPoints > 0 || matchMedia("(pointer: coarse)").matches;
   const needsPermission = typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function";
-
-  function updateTiltBtn() {
-    if (!tiltBtn) return;
-    tiltBtn.textContent = tiltActive ? "TILT: ON" : "TILT: OFF";
-    tiltBtn.style.borderColor = tiltActive ? "#4ef2ff" : "rgba(255,170,120,0.55)";
-    tiltBtn.style.color = tiltActive ? "#4ef2ff" : "#ffb88c";
-  }
 
   function onTilt(e) {
     if (!tiltActive || e.beta === null || e.gamma === null) return;
@@ -30,62 +22,40 @@
   }
 
   function enableTilt(fromGesture = false) {
-    if (listenerBound) {
-      tiltActive = true;
-      updateTiltBtn();
-      return;
-    }
+    tiltActive = true;
+    if (listenerBound) return;
     if (needsPermission) {
-      if (!fromGesture) { updateTiltBtn(); return; }
+      if (!fromGesture || permRequested) return;
+      permRequested = true;
       DeviceOrientationEvent.requestPermission().then(res => {
         if (res === "granted") {
           addEventListener("deviceorientation", onTilt);
           listenerBound = true;
-          tiltActive = true;
-        } else {
-          tiltActive = false;
-          window.tiltSteer = 0;
         }
-        updateTiltBtn();
       }).catch(() => {
-        tiltActive = false;
-        window.tiltSteer = 0;
-        updateTiltBtn();
+        permRequested = false;
       });
     } else {
       addEventListener("deviceorientation", onTilt);
       listenerBound = true;
-      tiltActive = true;
-      updateTiltBtn();
     }
-  }
-
-  function disableTilt() {
-    tiltActive = false;
-    window.tiltSteer = 0;
-    updateTiltBtn();
   }
 
   function setTouchMode(on) {
     ui.style.display = on ? "block" : "none";
     if (kbHint) kbHint.style.display = on ? "none" : "block";
-    hud.style.paddingBottom = on ? "clamp(195px, 32vh, 265px)" : "max(16px, env(safe-area-inset-bottom))";
-    if (on) {
-      if (!needsPermission) enableTilt(false);
-      else updateTiltBtn();
-    } else {
-      disableTilt();
-    }
+    hud.style.paddingBottom = on ? "clamp(155px, 27vh, 205px)" : "max(16px, env(safe-area-inset-bottom))";
+    if (on) enableTilt(false);
+    else { tiltActive = false; window.tiltSteer = 0; }
   }
 
-  if (tiltBtn) {
-    tiltBtn.addEventListener("click", e => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (tiltActive) disableTilt();
-      else enableTilt(true);
-    });
-  }
+  const requestTiltOnGesture = () => {
+    if (tiltActive && needsPermission && !listenerBound) enableTilt(true);
+  };
+  addEventListener("touchstart", requestTiltOnGesture, { passive: true });
+  addEventListener("touchend", requestTiltOnGesture, { passive: true });
+  addEventListener("pointerdown", requestTiltOnGesture, { passive: true });
+  addEventListener("click", requestTiltOnGesture, { passive: true });
 
   if (isTouch) setTouchMode(true);
   addEventListener("blur", () => { window.tiltSteer = 0; });
@@ -114,6 +84,7 @@
     const activeTouches = new Set();
 
     btn.addEventListener("touchstart", e => {
+      requestTiltOnGesture();
       e.preventDefault();
       e.stopPropagation();
       for (const t of e.changedTouches) {
@@ -125,6 +96,7 @@
     }, { passive: false });
 
     const releaseTouch = e => {
+      requestTiltOnGesture();
       e.preventDefault();
       e.stopPropagation();
       for (const t of e.changedTouches) {
@@ -153,6 +125,7 @@
   ui.querySelectorAll("button[data-tap]").forEach(btn => {
     let lastTap = 0;
     const triggerTap = e => {
+      requestTiltOnGesture();
       e.preventDefault();
       e.stopPropagation();
       const now = performance.now();
