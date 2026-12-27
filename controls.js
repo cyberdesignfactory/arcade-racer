@@ -31,17 +31,18 @@
   function onMotion(e) {
     const g = e.accelerationIncludingGravity;
     if (!tiltActive || !g || g.x === null || g.y === null) return;
+    const s = isAppleMobile ? 1 : -1;
+    const gx = g.x * s, gy = g.y * s;
     const angle = getOrientationAngle();
     const oType = screen.orientation && screen.orientation.type;
     let lat = 0;
     if (isLandscapeView()) {
-      const flipped = Math.abs(g.x) > 1.5 ? g.x > 0 : (oType === "landscape-secondary" || angle === -90 || angle === 270);
-      lat = flipped ? g.y : -g.y;
+      const flipped = Math.abs(gx) > 1.5 ? gx > 0 : (oType === "landscape-secondary" || angle === -90 || angle === 270);
+      lat = flipped ? gy : -gy;
     } else {
-      const upsideDown = Math.abs(g.y) > 1.5 ? g.y > 0 : (oType === "portrait-secondary" || angle === 180);
-      lat = upsideDown ? -g.x : g.x;
+      const upsideDown = Math.abs(gy) > 1.5 ? gy > 0 : (oType === "portrait-secondary" || angle === 180);
+      lat = upsideDown ? -gx : gx;
     }
-    if (!isAppleMobile) lat = -lat;
     const deg = Math.asin(Math.max(-1, Math.min(1, lat / 9.81))) * (180 / Math.PI);
     applyTiltDeg(deg);
   }
