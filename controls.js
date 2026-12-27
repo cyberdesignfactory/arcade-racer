@@ -1,9 +1,10 @@
 (() => {
   window.tiltSteer = 0;
-  let tiltActive = false, listenerBound = false, permRequested = false;
+  let tiltActive = false, listenerBound = false, permRequested = false, permDenied = false;
   const ui = document.getElementById("touch-ui");
   const hud = document.getElementById("hud");
   const kbHint = document.getElementById("kb-hint");
+  const tiltHint = document.getElementById("tilt-hint");
   const isTouch = navigator.maxTouchPoints > 0 || matchMedia("(pointer: coarse)").matches;
   const isAppleMobile = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const needsPermission = typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function";
@@ -47,23 +48,35 @@
     applyTiltDeg(deg);
   }
 
+  function updateTiltHint() {
+    if (!tiltHint) return;
+    tiltHint.style.display = (tiltActive && needsPermission && !listenerBound && !permDenied) ? "block" : "none";
+  }
+
   function enableTilt(fromGesture = false) {
     tiltActive = true;
-    if (listenerBound) return;
+    if (listenerBound) { updateTiltHint(); return; }
     if (needsPermission) {
-      if (!fromGesture || permRequested) return;
+      updateTiltHint();
+      if (!fromGesture || permRequested || permDenied) return;
       permRequested = true;
       DeviceMotionEvent.requestPermission().then(res => {
+        permRequested = false;
         if (res === "granted") {
           addEventListener("devicemotion", onMotion);
           listenerBound = true;
+        } else if (res === "denied") {
+          permDenied = true;
         }
+        updateTiltHint();
       }).catch(() => {
         permRequested = false;
+        updateTiltHint();
       });
     } else {
       addEventListener("devicemotion", onMotion);
       listenerBound = true;
+      updateTiltHint();
     }
   }
 
@@ -72,12 +85,13 @@
     if (kbHint) kbHint.style.display = on ? "none" : "block";
     hud.style.paddingBottom = on ? "calc(max(16px, env(safe-area-inset-bottom)) + clamp(140px, 24vh, 195px))" : "max(16px, env(safe-area-inset-bottom))";
     if (on) enableTilt(false);
-    else { tiltActive = false; window.tiltSteer = 0; }
+    else { tiltActive = false; window.tiltSteer = 0; updateTiltHint(); }
   }
 
   const requestTiltOnGesture = () => {
-    if (tiltActive && needsPermission && !listenerBound) enableTilt(true);
+    if (tiltActive && needsPermission && !listenerBound && !permDenied) enableTilt(true);
   };
+  addEventListener("touchstart", requestTiltOnGesture, { capture: true, passive: true });
   addEventListener("touchend", requestTiltOnGesture, { capture: true, passive: true });
   addEventListener("click", requestTiltOnGesture, { capture: true, passive: true });
 
