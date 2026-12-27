@@ -13,6 +13,14 @@
     return window.orientation || 0;
   }
 
+  function isLandscapeView() {
+    if (screen.orientation && typeof screen.orientation.type === "string" && screen.orientation.type) {
+      return screen.orientation.type.startsWith("landscape");
+    }
+    if (typeof window.orientation === "number") return Math.abs(window.orientation) === 90;
+    return window.innerWidth > window.innerHeight;
+  }
+
   function applyTiltDeg(deg) {
     const dead = 4, maxTilt = 28;
     if (Math.abs(deg) < dead) { window.tiltSteer = 0; return; }
@@ -24,11 +32,15 @@
     const g = e.accelerationIncludingGravity;
     if (!tiltActive || !g || g.x === null || g.y === null) return;
     const angle = getOrientationAngle();
+    const oType = screen.orientation && screen.orientation.type;
     let lat = 0;
-    if (angle === 90) lat = -g.y;
-    else if (angle === -90 || angle === 270) lat = g.y;
-    else if (angle === 180) lat = -g.x;
-    else lat = g.x;
+    if (isLandscapeView()) {
+      const flipped = Math.abs(g.x) > 1.5 ? g.x > 0 : (oType === "landscape-secondary" || angle === -90 || angle === 270);
+      lat = flipped ? g.y : -g.y;
+    } else {
+      const upsideDown = Math.abs(g.y) > 1.5 ? g.y > 0 : (oType === "portrait-secondary" || angle === 180);
+      lat = upsideDown ? -g.x : g.x;
+    }
     if (!isAppleMobile) lat = -lat;
     const deg = Math.asin(Math.max(-1, Math.min(1, lat / 9.81))) * (180 / Math.PI);
     applyTiltDeg(deg);
