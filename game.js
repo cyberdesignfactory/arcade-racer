@@ -22,7 +22,7 @@ import * as THREE from "three";
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(innerWidth, innerHeight);
+    renderer.setSize(innerWidth, innerHeight, false);
     document.body.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
@@ -30,11 +30,13 @@ import * as THREE from "three";
     scene.fog = new THREE.FogExp2(0x3a1f47, 0.0045);
     const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 800);
     const onResize = () => {
-      const w = window.innerWidth, h = window.innerHeight;
+      const vv = window.visualViewport;
+      const w = Math.max(1, Math.round(vv ? vv.width : window.innerWidth));
+      const h = Math.max(1, Math.round(vv ? vv.height : window.innerHeight));
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      renderer.setSize(w, h);
+      renderer.setSize(w, h, false);
     };
     addEventListener("resize", onResize);
     addEventListener("orientationchange", () => {
@@ -367,10 +369,10 @@ import * as THREE from "three";
     scene.add(skidInst);
 
     const keys = {};
-    addEventListener("pointerdown", initAudio, { passive: true });
-    addEventListener("touchstart", initAudio, { passive: true });
-    addEventListener("touchend", initAudio, { passive: true });
-    addEventListener("click", initAudio, { passive: true });
+    addEventListener("pointerdown", initAudio, { capture: true, passive: true });
+    addEventListener("touchstart", initAudio, { capture: true, passive: true });
+    addEventListener("touchend", initAudio, { capture: true, passive: true });
+    addEventListener("click", initAudio, { capture: true, passive: true });
     addEventListener("blur", () => { for (const k in keys) keys[k] = false; });
     addEventListener("keydown", e => {
       if (e.isTrusted) initAudio();

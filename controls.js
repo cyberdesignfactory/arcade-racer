@@ -57,7 +57,7 @@
   function setTouchMode(on) {
     ui.style.display = on ? "block" : "none";
     if (kbHint) kbHint.style.display = on ? "none" : "block";
-    hud.style.paddingBottom = on ? "calc(max(16px, env(safe-area-inset-bottom)) + clamp(135px, 23vh, 190px))" : "max(16px, env(safe-area-inset-bottom))";
+    hud.style.paddingBottom = on ? "calc(max(16px, env(safe-area-inset-bottom)) + clamp(140px, 24vh, 195px))" : "max(16px, env(safe-area-inset-bottom))";
     if (on) enableTilt(false);
     else { tiltActive = false; window.tiltSteer = 0; }
   }
@@ -65,10 +65,8 @@
   const requestTiltOnGesture = () => {
     if (tiltActive && needsPermission && !listenerBound) enableTilt(true);
   };
-  addEventListener("touchstart", requestTiltOnGesture, { passive: true });
-  addEventListener("touchend", requestTiltOnGesture, { passive: true });
-  addEventListener("pointerdown", requestTiltOnGesture, { passive: true });
-  addEventListener("click", requestTiltOnGesture, { passive: true });
+  addEventListener("touchend", requestTiltOnGesture, { capture: true, passive: true });
+  addEventListener("click", requestTiltOnGesture, { capture: true, passive: true });
 
   if (isTouch) setTouchMode(true);
   addEventListener("blur", () => { window.tiltSteer = 0; });
@@ -97,7 +95,6 @@
     const activeTouches = new Set();
 
     btn.addEventListener("touchstart", e => {
-      requestTiltOnGesture();
       e.preventDefault();
       e.stopPropagation();
       for (const t of e.changedTouches) {
